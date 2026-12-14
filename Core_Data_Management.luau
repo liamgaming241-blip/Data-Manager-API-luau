@@ -101,11 +101,10 @@ function DataManager.Load(Player: Player)
 		return false
 	end
 
-	local Data, Success = SessionManager.Lock(Player)
+	local Data, Success, Failure = SessionManager.Lock(Player)
 
 	if not Success then
-		warn(`Failed to acquire session: {Player.Name}`)
-		return false
+		return false, Failure
 	end
 
 	-- Player may have left during loading
@@ -120,7 +119,13 @@ function DataManager.Load(Player: Player)
 		return false
 	end
 
-	Data = Reconcile(Data, DefaultData)
+	local ReconcileSuccess, ReconciledData = pcall(Reconcile, Data, DefaultData)
+	if not ReconcileSuccess then
+		warn(`Failed to reconcile data for {Player.Name}: {ReconciledData}`)
+		SessionManager.Unlock(Player)
+		return false, { Code = "RECONCILE_FAILED" }
+	end
+	Data = ReconciledData
 
 	local Profile = CreateProfile(Data)
 

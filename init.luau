@@ -13,6 +13,7 @@ local Data = require(script.Data_Manipulation)
 
 local API = {}
 local initialized = false
+local loadingPlayers = {}
 local loadFailed = Instance.new("BindableEvent")
 local dataLoaded = Instance.new("BindableEvent")
 
@@ -20,17 +21,35 @@ API.DataLoaded = dataLoaded.Event
 API.LoadFailed = loadFailed.Event
 
 local function loadPlayer(player)
-	if player.Parent ~= Players or Core.IsLoaded(player) then
-		return Core.IsLoaded(player)
+	if player.Parent ~= Players then
+		return false
 	end
+	if Core.IsLoaded(player) then
+		return true
+	end
+	-- PlayerAdded and the already-connected-player scan can race at startup.
+	if loadingPlayers[player] then
+		return false
+	end
+	loadingPlayers[player] = true
 
-	local success = Core.Load(player)
+	local callSucceeded, success, failure = pcall(Core.Load, player)
+	loadingPlayers[player] = nil
+	if not callSucceeded then
+		warn(("DataManagerAPI: erro inesperado ao carregar %s: %s"):format(player.Name, tostring(success)))
+		failure = { Code = "LOAD_ERROR" }
+		success = false
+	end
 	if success then
 		dataLoaded:Fire(player, Core.GetData(player))
 	else
-		loadFailed:Fire(player)
+		loadFailed:Fire(player, failure)
 		if player.Parent == Players then
-			player:Kick("Seus dados não puderam ser carregados. Entre novamente em alguns instantes.")
+			if failure and failure.Code == "SESSION_LOCKED" then
+				player:Kick(("Seus dados ainda estão abertos em outro servidor. Aguarde cerca de %d segundos e tente novamente."):format(failure.SecondsRemaining or 0))
+			else
+				player:Kick("Não foi possível carregar seus dados. Verifique o acesso ao DataStore e tente novamente.")
+			end
 		end
 	end
 

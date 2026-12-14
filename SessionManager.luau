@@ -22,7 +22,7 @@ end
 --==================================================
 
 local LOCK_DURATION = 180
-local MAX_RETRIES = 3
+local MAX_RETRIES = 6
 
 --==================================================
 -- Internal State
@@ -89,6 +89,8 @@ function SessionManager.Lock(Player: Player)
 
 	local Key = GetKey(Player)
 	local Session = CreateSession(Player)
+	local LockJobId = nil
+	local LockExpiresAt = nil
 
 	for Attempt = 1, MAX_RETRIES do
 		local Success, Result = pcall(function()
@@ -115,6 +117,8 @@ function SessionManager.Lock(Player: Player)
 					and type(ExistingSession.ExpiresAt) == "number"
 					and ExistingSession.ExpiresAt > os.time()
 				then
+					LockJobId = ExistingSession.JobId
+					LockExpiresAt = ExistingSession.ExpiresAt
 					return nil
 				end
 
@@ -140,13 +144,26 @@ function SessionManager.Lock(Player: Player)
 		end
 
 		if Attempt < MAX_RETRIES then
-			task.wait(2 ^ (Attempt - 1))
+			task.wait(math.min(2 ^ (Attempt - 1), 15))
 		end
 	end
 
-	warn(`Failed to acquire session: {Player.Name}`)
+	if LockExpiresAt and LockExpiresAt > os.time() then
+		local SecondsRemaining = LockExpiresAt - os.time()
+		warn(("Profile lock conflict for %s: another server (JobId %s) owns this profile for about %d more seconds."):format(
+			Player.Name,
+			tostring(LockJobId or "unknown"),
+			SecondsRemaining
+		))
+		return nil, false, {
+			Code = "SESSION_LOCKED",
+			JobId = LockJobId,
+			SecondsRemaining = SecondsRemaining
+		}
+	end
 
-	return nil, false
+	warn(`Failed to acquire session: {Player.Name}`)
+	return nil, false, { Code = "ACQUIRE_FAILED" }
 end
 
 --==================================================
