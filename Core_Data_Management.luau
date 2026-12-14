@@ -20,7 +20,14 @@ local SessionManager = require(script.Parent.SessionManager)
 -- DataStore
 --==================================================
 
-local PlayerDataStore = DataStoreService:GetDataStore("PlayerData")
+local PlayerDataStore
+
+local function GetPlayerDataStore()
+	if not PlayerDataStore then
+		PlayerDataStore = DataStoreService:GetDataStore("PlayerData")
+	end
+	return PlayerDataStore
+end
 
 --==================================================
 -- Constants
@@ -37,6 +44,10 @@ local function GetKey(Player: Player)
 end
 
 local function DeepCopy(Original)
+	if type(Original) ~= "table" then
+		return Original
+	end
+
 	local Copy = {}
 
 	for Key, Value in Original do
@@ -116,7 +127,6 @@ function DataManager.Load(Player: Player)
 	Profiles_Registry.AddProfile(Player, Profile)
 
 	print(`Successfully loaded {Player.Name}`)
-
 	return true
 end
 
@@ -150,7 +160,7 @@ function DataManager.Save(Player: Player)
 	for Attempt = 1, MAX_RETRIES do
 
 		local Success, Result = pcall(function()
-			return PlayerDataStore:UpdateAsync(Key, function(Stored)
+			return GetPlayerDataStore():UpdateAsync(Key, function(Stored)
 
 				if not Stored or not Stored.Session then
 					return nil

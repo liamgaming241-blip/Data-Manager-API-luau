@@ -90,6 +90,10 @@ local function MarkDirty(Profile)
 end
 
 local function DeepCopy(Original)
+	if type(Original) ~= "table" then
+		return Original
+	end
+
 	local Copy = {}
 
 	for Key, Value in Original do

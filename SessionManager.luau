@@ -8,7 +8,14 @@ local SessionManager = {}
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 
-local PlayerDataStore = DataStoreService:GetDataStore("PlayerData")
+local PlayerDataStore
+
+local function GetPlayerDataStore()
+	if not PlayerDataStore then
+		PlayerDataStore = DataStoreService:GetDataStore("PlayerData")
+	end
+	return PlayerDataStore
+end
 
 --==================================================
 -- Configuration
@@ -85,7 +92,7 @@ function SessionManager.Lock(Player: Player)
 
 	for Attempt = 1, MAX_RETRIES do
 		local Success, Result = pcall(function()
-			return PlayerDataStore:UpdateAsync(Key, function(Stored)
+			return GetPlayerDataStore():UpdateAsync(Key, function(Stored)
 				local Data
 
 				if Stored == nil then
@@ -156,7 +163,7 @@ function SessionManager.Renew(Player: Player)
 	local Key = GetKey(Player)
 
 	local Success, Result = pcall(function()
-		return PlayerDataStore:UpdateAsync(Key, function(Stored)
+		return GetPlayerDataStore():UpdateAsync(Key, function(Stored)
 			if not Stored or not Stored.Session then
 				return nil
 			end
@@ -193,7 +200,7 @@ function SessionManager.Unlock(Player: Player)
 	local Key = GetKey(Player)
 
 	local Success, Result = pcall(function()
-		return PlayerDataStore:UpdateAsync(Key, function(Stored)
+		return GetPlayerDataStore():UpdateAsync(Key, function(Stored)
 			if not Stored or not Stored.Session then
 				return nil
 			end
